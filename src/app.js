@@ -65,9 +65,9 @@ async function readBody(req) {
   return Object.fromEntries(new URLSearchParams(raw));
 }
 
-// Aplicação HTTP (mesma origem para vitrine e, futuramente, API de parceiros).
-// Rotas da API de parceiros e de check-in/painel/cancelamento entram neste
-// roteador reutilizando o domínio em src/domain/.
+// Aplicação HTTP (mesma origem para vitrine e API de parceiros).
+// As rotas da API de parceiros ficam em src/partner-api.js; check-in,
+// painel e cancelamento entram neste roteador reutilizando src/domain/.
 export function createApp(pool = getPool()) {
   return createServer(async (req, res) => {
     try {
