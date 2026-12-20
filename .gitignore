@@ -1,0 +1,4 @@
+node_modules/
+.catraca/
+*.log
+ENUNCIADO.md
