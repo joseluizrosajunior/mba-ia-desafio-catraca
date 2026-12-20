@@ -54,6 +54,7 @@ src/
   domain/
     events.js        eventos, vagas, validação (R01–R05, R13)
     purchases.js     compra, gateway simulado (R05–R09)
+    management.js    painel, check-in e cancelamento (R10–R12)
 test/                testes de integração (node:test) contra Postgres real
 scripts/             up.sh, down.sh, gates.sh
 ```
