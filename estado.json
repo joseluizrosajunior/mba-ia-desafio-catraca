@@ -1,1 +1,78 @@
-{"atualizadoEm":"2026-12-19","features":[{"contrato":"docs/features/f1-fundacao-e-harness/contrato.md","dependeDe":[],"id":"F1","nome":"Fundação e harness","plano":"docs/features/f1-fundacao-e-harness/plano.md","relatorioAvaliacaoMaisRecente":null,"slug":"fundacao-e-harness","spec":"docs/features/f1-fundacao-e-harness/spec.md","status":"em-andamento","wave":"W1"},{"contrato":"docs/features/f2-eventos-e-vitrine/contrato.md","dependeDe":["F1"],"id":"F2","nome":"Eventos e vitrine","plano":"docs/features/f2-eventos-e-vitrine/plano.md","relatorioAvaliacaoMaisRecente":null,"slug":"eventos-e-vitrine","spec":"docs/features/f2-eventos-e-vitrine/spec.md","status":"em-andamento","wave":"W2"},{"contrato":"docs/features/f3-compra-e-gateway/contrato.md","dependeDe":["F1","F2"],"id":"F3","nome":"Compra e gateway","plano":"docs/features/f3-compra-e-gateway/plano.md","relatorioAvaliacaoMaisRecente":null,"slug":"compra-e-gateway","spec":"docs/features/f3-compra-e-gateway/spec.md","status":"em-andamento","wave":"W3"},{"contrato":"docs/features/f4-api-de-parceiros/contrato.md","dependeDe":["F2","F3"],"id":"F4","nome":"API de parceiros","plano":"docs/features/f4-api-de-parceiros/plano.md","relatorioAvaliacaoMaisRecente":null,"slug":"api-de-parceiros","spec":"docs/features/f4-api-de-parceiros/spec.md","status":"em-andamento","wave":"W4"},{"contrato":"docs/features/f5-checkin-painel-e-cancelamento/contrato.md","dependeDe":["F2","F3"],"id":"F5","nome":"Check-in, painel e cancelamento","plano":"docs/features/f5-checkin-painel-e-cancelamento/plano.md","relatorioAvaliacaoMaisRecente":null,"slug":"checkin-painel-e-cancelamento","spec":"docs/features/f5-checkin-painel-e-cancelamento/spec.md","status":"em-andamento","wave":"W4"}],"observacao":"Status e relatório de avaliação mais recente por feature. O caminho do relatório é null até a primeira avaliação independente da feature; relatórios ficam na pasta da feature e não são alterados depois de registrados.","projeto":"Catraca — Desafio 311"}
+{
+  "atualizadoEm": "2026-12-19",
+  "features": [
+    {
+      "contrato": "docs/features/f1-fundacao-e-harness/contrato.md",
+      "dependeDe": [],
+      "id": "F1",
+      "nome": "Fundação e harness",
+      "plano": "docs/features/f1-fundacao-e-harness/plano.md",
+      "relatorioAvaliacaoMaisRecente": "docs/features/f1-fundacao-e-harness/avaliacoes/relatorio-2026-12-19-1.md",
+      "slug": "fundacao-e-harness",
+      "spec": "docs/features/f1-fundacao-e-harness/spec.md",
+      "status": "concluida",
+      "wave": "W1"
+    },
+    {
+      "contrato": "docs/features/f2-eventos-e-vitrine/contrato.md",
+      "dependeDe": [
+        "F1"
+      ],
+      "id": "F2",
+      "nome": "Eventos e vitrine",
+      "plano": "docs/features/f2-eventos-e-vitrine/plano.md",
+      "relatorioAvaliacaoMaisRecente": "docs/features/f2-eventos-e-vitrine/avaliacoes/relatorio-2026-12-19-1.md",
+      "slug": "eventos-e-vitrine",
+      "spec": "docs/features/f2-eventos-e-vitrine/spec.md",
+      "status": "concluida",
+      "wave": "W2"
+    },
+    {
+      "contrato": "docs/features/f3-compra-e-gateway/contrato.md",
+      "dependeDe": [
+        "F1",
+        "F2"
+      ],
+      "id": "F3",
+      "nome": "Compra e gateway",
+      "plano": "docs/features/f3-compra-e-gateway/plano.md",
+      "relatorioAvaliacaoMaisRecente": "docs/features/f3-compra-e-gateway/avaliacoes/relatorio-2026-12-19-1.md",
+      "slug": "compra-e-gateway",
+      "spec": "docs/features/f3-compra-e-gateway/spec.md",
+      "status": "concluida",
+      "wave": "W3"
+    },
+    {
+      "contrato": "docs/features/f4-api-de-parceiros/contrato.md",
+      "dependeDe": [
+        "F2",
+        "F3"
+      ],
+      "id": "F4",
+      "nome": "API de parceiros",
+      "plano": "docs/features/f4-api-de-parceiros/plano.md",
+      "relatorioAvaliacaoMaisRecente": "docs/features/f4-api-de-parceiros/avaliacoes/relatorio-2026-12-19-1.md",
+      "slug": "api-de-parceiros",
+      "spec": "docs/features/f4-api-de-parceiros/spec.md",
+      "status": "concluida",
+      "wave": "W4"
+    },
+    {
+      "contrato": "docs/features/f5-checkin-painel-e-cancelamento/contrato.md",
+      "dependeDe": [
+        "F2",
+        "F3"
+      ],
+      "id": "F5",
+      "nome": "Check-in, painel e cancelamento",
+      "plano": "docs/features/f5-checkin-painel-e-cancelamento/plano.md",
+      "relatorioAvaliacaoMaisRecente": "docs/features/f5-checkin-painel-e-cancelamento/avaliacoes/relatorio-2026-12-19-1.md",
+      "slug": "checkin-painel-e-cancelamento",
+      "spec": "docs/features/f5-checkin-painel-e-cancelamento/spec.md",
+      "status": "concluida",
+      "wave": "W4"
+    }
+  ],
+  "observacao": "Status e relatório de avaliação mais recente por feature. O caminho do relatório é null até a primeira avaliação independente da feature; relatórios ficam na pasta da feature e não são alterados depois de registrados.",
+  "projeto": "Catraca — Desafio 311"
+}

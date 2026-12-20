@@ -67,7 +67,13 @@ final: `0001` aprovado em 2–5s, `0002` recusado em 2–5s, `0003` aprovado em
   e mapa dos artefatos); [`CLAUDE.md`](CLAUDE.md) aponta para ele.
 - **Código**: `src/` (domínio em `src/domain/`), testes em `test/`,
   harness em `scripts/` e `docker-compose.yml`.
-- **PRs da wave paralela**: a preencher quando os PRs forem abertos no GitHub.
+- **PRs da wave paralela (W4)**: F4 em
+  [PR #1](https://github.com/joseluizrosajunior/mba-ia-desafio-catraca/pull/1)
+  e F5 em
+  [PR #3](https://github.com/joseluizrosajunior/mba-ia-desafio-catraca/pull/3),
+  ambos mergeados na `main` (o PR #2, primeira abertura da F5, foi fechado
+  por conflito de merge em `src/app.js` após a entrada da F4 e substituído
+  pelo PR #3 com a integração do roteador).
 
 ## Decisões
 
