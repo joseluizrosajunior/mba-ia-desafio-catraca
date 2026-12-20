@@ -18,6 +18,7 @@ import {
 import { cancelEvent, checkInTicket, getEventPanel } from './domain/management.js';
 import { createPurchase, listTicketsForParticipant } from './domain/purchases.js';
 import { DomainError } from './errors.js';
+import { handlePartnerApi } from './partner-api.js';
 import {
   homePage,
   loginPage,
@@ -72,14 +73,19 @@ async function readBody(req) {
 }
 
 // Aplicação HTTP (mesma origem para vitrine e API de parceiros).
-// Check-in, painel e cancelamento vivem na página de gestão do
-// organizador, reutilizando o domínio em src/domain/.
+// As rotas da API de parceiros ficam em src/partner-api.js; check-in,
+// painel e cancelamento vivem na página de gestão do organizador,
+// reutilizando o domínio em src/domain/.
 export function createApp(pool = getPool()) {
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://127.0.0.1');
       const path = url.pathname;
       const method = req.method;
+
+      // API de parceiros (F4): autenticada por X-Api-Key, sem sessão.
+      if (await handlePartnerApi(pool, req, res, path, method)) return;
+
       const user = await currentUser(pool, req);
 
       if (method === 'GET' && path === '/health') {
