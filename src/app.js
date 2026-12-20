@@ -17,6 +17,7 @@ import {
 } from './domain/events.js';
 import { createPurchase, listTicketsForParticipant } from './domain/purchases.js';
 import { DomainError } from './errors.js';
+import { handlePartnerApi } from './partner-api.js';
 import {
   homePage,
   loginPage,
@@ -64,15 +65,19 @@ async function readBody(req) {
   return Object.fromEntries(new URLSearchParams(raw));
 }
 
-// Aplicação HTTP (mesma origem para vitrine e, futuramente, API de parceiros).
-// Rotas da API de parceiros e de check-in/painel/cancelamento entram neste
-// roteador reutilizando o domínio em src/domain/.
+// Aplicação HTTP (mesma origem para vitrine e API de parceiros).
+// As rotas da API de parceiros ficam em src/partner-api.js; check-in,
+// painel e cancelamento entram neste roteador reutilizando src/domain/.
 export function createApp(pool = getPool()) {
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://127.0.0.1');
       const path = url.pathname;
       const method = req.method;
+
+      // API de parceiros (F4): autenticada por X-Api-Key, sem sessão.
+      if (await handlePartnerApi(pool, req, res, path, method)) return;
+
       const user = await currentUser(pool, req);
 
       if (method === 'GET' && path === '/health') {
