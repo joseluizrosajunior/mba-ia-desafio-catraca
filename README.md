@@ -68,12 +68,18 @@ final: `0001` aprovado em 2–5s, `0002` recusado em 2–5s, `0003` aprovado em
 - **Código**: `src/` (domínio em `src/domain/`), testes em `test/`,
   harness em `scripts/` e `docker-compose.yml`.
 - **PRs da wave paralela (W4)**: F4 em
-  [PR #1](https://github.com/joseluizrosajunior/mba-ia-desafio-catraca/pull/1)
+  [PR #4](https://github.com/joseluizrosajunior/mba-ia-desafio-catraca/pull/4)
   e F5 em
-  [PR #3](https://github.com/joseluizrosajunior/mba-ia-desafio-catraca/pull/3),
-  ambos mergeados na `main` (o PR #2, primeira abertura da F5, foi fechado
-  por conflito de merge em `src/app.js` após a entrada da F4 e substituído
-  pelo PR #3 com a integração do roteador).
+  [PR #5](https://github.com/joseluizrosajunior/mba-ia-desafio-catraca/pull/5),
+  abertos ao mesmo tempo a partir da mesma base e com commits intercalados
+  entre as duas branches (22/12/2026), ambos mergeados — integrados à `main`
+  pelo
+  [PR #6](https://github.com/joseluizrosajunior/mba-ia-desafio-catraca/pull/6).
+  Na primeira execução da wave, a F5 precisou ser refeita depois do merge da
+  F4 (o PR #2, primeira abertura da F5, foi fechado por conflito de merge em
+  `src/app.js` e substituído pelo PR #3, ao lado do PR #1 da F4), de modo
+  que os commits dos dois PRs não se sobrepunham no tempo; a wave foi então
+  reexecutada com as duas features em branches abertas simultaneamente.
 
 ## Decisões
 
