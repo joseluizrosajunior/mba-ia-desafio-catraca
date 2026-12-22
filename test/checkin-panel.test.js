@@ -403,3 +403,56 @@ test('R11: rascunho não oferece nem aceita cancelamento', async () => {
   assert.equal(rows[0].status, 'draft');
   await publish(a, draftId); // continua operável depois da tentativa
 });
+
+test('R13: outro organizador não vê painel nem faz check-in/cancelamento', async () => {
+  const a = await organizerA();
+  const eventId = await createEvent(a, { name: 'Evento Só da A', capacity: '3' });
+  await publish(a, eventId);
+  const ticket = await createPurchase(
+    eventId,
+    { buyerEmail: 'dona@example.com', cardNumber: '4000000000000001' },
+    pool,
+  );
+  await waitForTicket(ticket.ticketId, 'confirmed');
+
+  const b = await organizerB();
+  const direct = await b.get(`/organizador/eventos/${eventId}`);
+  assert.equal(direct.status, 404);
+  assert.doesNotMatch(direct.text, /Evento Só da A/);
+  assert.doesNotMatch(direct.text, /Confirmados:/);
+  assert.doesNotMatch(direct.text, /Receita:/);
+  assert.ok(!direct.text.includes(ticket.code));
+
+  const checkInAttempt = await checkIn(b, eventId, ticket.code);
+  assert.equal(checkInAttempt.status, 404);
+  assert.ok(!checkInAttempt.text.includes('Entrada liberada'));
+  assert.doesNotMatch(checkInAttempt.text, /Evento Só da A/);
+
+  const cancelAttempt = await b.post(`/organizador/eventos/${eventId}/cancelar`);
+  assert.equal(cancelAttempt.status, 404);
+
+  // Nada mudou: sem check-in, evento publicado, painel da dona intacto.
+  const [row] = await ticketsOf(eventId);
+  assert.equal(row.status, 'confirmed');
+  assert.equal(row.checked_in_at, null);
+  const { rows } = await pool.query('SELECT status FROM events WHERE id = $1', [eventId]);
+  assert.equal(rows[0].status, 'published');
+  const management = await a.get(`/organizador/eventos/${eventId}`);
+  assertPanel(management.text, {
+    confirmed: 1,
+    pending: 0,
+    checkIns: 0,
+    available: 2,
+    revenue: 'R$ 100,00',
+    refunded: 0,
+  });
+
+  // Participante e visitante também não operam check-in/cancelamento.
+  const participant = await seedParticipant();
+  assert.equal((await checkIn(participant, eventId, ticket.code)).status, 403);
+  assert.equal((await participant.post(`/organizador/eventos/${eventId}/cancelar`)).status, 403);
+  const visitor = new Client();
+  const visitorCheckIn = await checkIn(visitor, eventId, ticket.code);
+  assert.equal(visitorCheckIn.status, 303);
+  assert.equal(visitorCheckIn.location, '/login');
+});
