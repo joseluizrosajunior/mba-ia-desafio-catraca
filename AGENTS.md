@@ -47,6 +47,7 @@ src/
   html.js            escape, layout, formatação
   views.js           páginas (vitrine, conta, organizador)
   app.js             roteador HTTP (mesma origem)
+  partner-api.js     API de parceiros (F4, contrato fixo)
   server.js          ponto de entrada
   seed.js            contas da seed (idempotente)
   migrate.js         aplica o schema
