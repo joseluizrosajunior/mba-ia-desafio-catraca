@@ -171,10 +171,35 @@ function panelSection(panel) {
       </section>`;
 }
 
+// R10: campo de check-in na gestão. Em evento cancelado, "Evento
+// cancelado" aparece em destaque e o campo continua disponível, para a
+// ordem das mensagens valer por completo (código inválido em evento
+// cancelado responde "Ingresso inválido para este evento").
+function checkInSection(event, checkInMessage, checkInOk) {
+  const result = checkInMessage
+    ? `<p class="${checkInOk ? 'notice' : 'error'}">${esc(checkInMessage)}</p>`
+    : '';
+  const cancelled = event.status === 'cancelled' ? '<p><strong>Evento cancelado</strong></p>' : '';
+  return `
+      <section>
+        <h2>Check-in</h2>
+        ${cancelled}
+        ${result}
+        <form method="post" action="/organizador/eventos/${esc(event.id)}/check-in">
+          <label>Código do ingresso
+            <input name="code" autocomplete="off" placeholder="Código do ingresso" required>
+          </label>
+          <button type="submit">Fazer check-in</button>
+        </form>
+      </section>`;
+}
+
 export function managementPage({
   user,
   event,
   panel = null,
+  checkInMessage = '',
+  checkInOk = false,
   error = '',
   notice = '',
   values = null,
@@ -212,6 +237,7 @@ export function managementPage({
       <p>Lotação: ${event.capacity} · Vagas ocupadas: ${event.occupied} ·
          Vagas disponíveis: ${availableSeats(event, event.occupied)}</p>
       ${panelSection(panel)}
+      ${checkInSection(event, checkInMessage, checkInOk)}
       ${publishForm}
       ${editForm}
       <p><a href="/organizador">Voltar para meus eventos</a></p>`,

@@ -15,7 +15,7 @@ import {
   publishEvent,
   updateEvent,
 } from './domain/events.js';
-import { getEventPanel } from './domain/management.js';
+import { checkInTicket, getEventPanel } from './domain/management.js';
 import { createPurchase, listTicketsForParticipant } from './domain/purchases.js';
 import { DomainError } from './errors.js';
 import {
@@ -264,6 +264,41 @@ export function createApp(pool = getPool()) {
             throw error;
           }
         }
+
+        // Check-in por código (R10): a resposta é a própria página de
+        // gestão, com a mensagem exata e o painel já recalculado.
+        const checkInMatch = path.match(/^\/organizador\/eventos\/([^/]+)\/check-?in$/);
+        if (method === 'POST' && checkInMatch) {
+          const eventId = decodeURIComponent(checkInMatch[1]);
+          const body = await readBody(req);
+          try {
+            const result = await checkInTicket(
+              pool,
+              user.id,
+              eventId,
+              body.code ?? body.codigo ?? body.ticketCode,
+            );
+            const event = await getOwnEvent(pool, user.id, eventId);
+            return sendHtml(
+              res,
+              200,
+              await managementHtml(pool, user, event, {
+                checkInMessage: result.message,
+                checkInOk: result.ok,
+              }),
+            );
+          } catch (error) {
+            if (error instanceof DomainError) {
+              return sendHtml(
+                res,
+                error.status,
+                simplePage({ user, title: 'Evento não encontrado', message: 'Evento não encontrado.' }),
+              );
+            }
+            throw error;
+          }
+        }
+
       }
 
       return sendHtml(

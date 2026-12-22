@@ -176,3 +176,90 @@ test('R12: painel conta vitrine e API, receita pelo preço de cada compra (R$ 35
     refunded: 0,
   });
 });
+
+async function checkIn(client, eventId, code) {
+  return client.post(`/organizador/eventos/${eventId}/check-in`, { code });
+}
+
+test('R10: mensagens exatas na ordem, código de outro evento e check-in único', async () => {
+  const a = await organizerA();
+  const eventId = await createEvent(a, { name: 'Evento Principal', capacity: '5' });
+  await publish(a, eventId);
+
+  const participant = await seedParticipant();
+  await participant.post(`/eventos/${eventId}/comprar`, { cardNumber: '4000000000000001' });
+  const declined = await createPurchase(
+    eventId,
+    { buyerEmail: 'recusado@example.com', cardNumber: '4000000000000002' },
+    pool,
+  );
+  const [confirmedTicket] = await ticketsOf(eventId);
+  await waitForTicket(confirmedTicket.id, 'confirmed');
+  await waitForTicket(declined.ticketId, 'declined');
+
+  // Código válido, mas de outro evento (do organizador B).
+  const b = await organizerB();
+  const otherId = await createEvent(b, { name: 'Evento do B', capacity: '1', price: '20,00' });
+  await publish(b, otherId);
+  const otherTicket = await createPurchase(
+    otherId,
+    { buyerEmail: 'outro@example.com', cardNumber: '4000000000000001' },
+    pool,
+  );
+  await waitForTicket(otherTicket.ticketId, 'confirmed');
+
+  // Pendente (gateway lento) também é "não confirmado".
+  process.env.GATEWAY_DELAY_MS = '1500';
+  const pendingTicket = await createPurchase(
+    eventId,
+    { buyerEmail: 'pendente@example.com', cardNumber: '4000000000000003' },
+    pool,
+  );
+  process.env.GATEWAY_DELAY_MS = '40';
+
+  // 1. Inexistente e de outro evento.
+  for (const code of ['ZZZZZZZZ', otherTicket.code, '']) {
+    const res = await checkIn(a, eventId, code);
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('Ingresso inválido para este evento'), code);
+    assert.ok(!res.text.includes('Entrada liberada'), code);
+  }
+  // 3. Recusado e pendente.
+  for (const code of [declined.code, pendingTicket.code]) {
+    const res = await checkIn(a, eventId, code);
+    assert.ok(res.text.includes('Ingresso não confirmado'), code);
+  }
+  // 5. Confirmado libera; painel conta Check-ins sem sair de Confirmados.
+  const released = await checkIn(a, eventId, confirmedTicket.code);
+  assert.ok(released.text.includes('Entrada liberada'));
+  assertPanel(released.text, {
+    confirmed: 1,
+    pending: 1,
+    checkIns: 1,
+    available: 3,
+    revenue: 'R$ 100,00',
+    refunded: 0,
+  });
+  const [afterFirst] = await ticketsOf(eventId);
+  assert.ok(afterFirst.checked_in_at);
+  assert.equal(afterFirst.status, 'confirmed');
+
+  // 4. De novo: já utilizado, e checked_in_at não muda.
+  const again = await checkIn(a, eventId, confirmedTicket.code);
+  assert.ok(again.text.includes('Ingresso já utilizado'));
+  const [afterSecond] = await ticketsOf(eventId);
+  assert.equal(
+    new Date(afterSecond.checked_in_at).getTime(),
+    new Date(afterFirst.checked_in_at).getTime(),
+  );
+
+  // Duas leituras simultâneas do mesmo código liberam uma entrada só.
+  await waitForTicket(pendingTicket.ticketId, 'confirmed');
+  const [first, second] = await Promise.all([
+    checkIn(a, eventId, pendingTicket.code),
+    checkIn(a, eventId, pendingTicket.code),
+  ]);
+  const messages = [first.text, second.text];
+  assert.equal(messages.filter((t) => t.includes('Entrada liberada')).length, 1);
+  assert.equal(messages.filter((t) => t.includes('Ingresso já utilizado')).length, 1);
+});
