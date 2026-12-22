@@ -86,3 +86,58 @@ export async function checkInTicket(pool, organizerId, eventId, rawCode) {
     client.release();
   }
 }
+
+// R11: cancelar evento publicado, irreversível, numa transação só
+// (bem dentro dos 10 segundos): evento vira cancelled, confirmados
+// viram refunded e pendentes viram cancelled; recusados não mudam.
+// A trava na linha do evento serializa com compra/check-in/edição, e a
+// transição condicional do gateway garante que a resposta tardia não
+// muda cancelled/refunded. Rascunho não pode ser cancelado.
+export async function cancelEvent(pool, organizerId, eventId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT * FROM events WHERE id = $1 AND organizer_id = $2 FOR UPDATE',
+      [eventId, organizerId],
+    );
+    const event = rows[0];
+    if (!event) throw new DomainError('event_not_found', 404, 'Evento não encontrado.');
+    if (event.status === 'draft') {
+      throw new DomainError(
+        'event_not_published',
+        422,
+        'Somente evento publicado pode ser cancelado.',
+      );
+    }
+    if (event.status === 'cancelled') {
+      throw new DomainError('event_cancelled', 422, 'Evento já está cancelado.');
+    }
+    await client.query(
+      "UPDATE events SET status = 'cancelled', updated_at = now() WHERE id = $1",
+      [eventId],
+    );
+    const refunded = await client.query(
+      `UPDATE tickets SET status = 'refunded', updated_at = now()
+       WHERE event_id = $1 AND status = 'confirmed'`,
+      [eventId],
+    );
+    const cancelled = await client.query(
+      `UPDATE tickets SET status = 'cancelled', updated_at = now()
+       WHERE event_id = $1 AND status = 'pending'`,
+      [eventId],
+    );
+    await client.query('COMMIT');
+    return {
+      id: eventId,
+      status: 'cancelled',
+      refunded: refunded.rowCount,
+      cancelledTickets: cancelled.rowCount,
+    };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}

@@ -15,7 +15,7 @@ import {
   publishEvent,
   updateEvent,
 } from './domain/events.js';
-import { checkInTicket, getEventPanel } from './domain/management.js';
+import { cancelEvent, checkInTicket, getEventPanel } from './domain/management.js';
 import { createPurchase, listTicketsForParticipant } from './domain/purchases.js';
 import { DomainError } from './errors.js';
 import {
@@ -255,10 +255,19 @@ export function createApp(pool = getPool()) {
             return redirect(res, `/organizador/eventos/${eventId}`);
           } catch (error) {
             if (error instanceof DomainError) {
+              const event = await getOwnEvent(pool, user.id, eventId);
+              if (!event) {
+                return sendHtml(
+                  res,
+                  404,
+                  simplePage({ user, title: 'Evento não encontrado', message: 'Evento não encontrado.' }),
+                );
+              }
+              // Ex.: republicar cancelado (R11) volta à gestão com o erro.
               return sendHtml(
                 res,
                 error.status,
-                simplePage({ user, title: 'Não foi possível publicar', message: error.message }),
+                await managementHtml(pool, user, event, { error: error.message }),
               );
             }
             throw error;
@@ -299,6 +308,32 @@ export function createApp(pool = getPool()) {
           }
         }
 
+        // Cancelamento de evento publicado (R11), irreversível.
+        const cancelMatch = path.match(/^\/organizador\/eventos\/([^/]+)\/cancelar$/);
+        if (method === 'POST' && cancelMatch) {
+          const eventId = decodeURIComponent(cancelMatch[1]);
+          try {
+            await cancelEvent(pool, user.id, eventId);
+            return redirect(res, `/organizador/eventos/${eventId}`);
+          } catch (error) {
+            if (error instanceof DomainError) {
+              const event = await getOwnEvent(pool, user.id, eventId);
+              if (!event) {
+                return sendHtml(
+                  res,
+                  404,
+                  simplePage({ user, title: 'Evento não encontrado', message: 'Evento não encontrado.' }),
+                );
+              }
+              return sendHtml(
+                res,
+                error.status,
+                await managementHtml(pool, user, event, { error: error.message }),
+              );
+            }
+            throw error;
+          }
+        }
       }
 
       return sendHtml(

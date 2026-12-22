@@ -263,3 +263,143 @@ test('R10: mensagens exatas na ordem, código de outro evento e check-in único'
   assert.equal(messages.filter((t) => t.includes('Entrada liberada')).length, 1);
   assert.equal(messages.filter((t) => t.includes('Ingresso já utilizado')).length, 1);
 });
+
+test('R11: cancelamento estorna/cancela na hora, bloqueia tudo e ignora gateway tardio', async () => {
+  const a = await organizerA();
+  const eventId = await createEvent(a, {
+    name: 'Evento Cancelável',
+    capacity: '5',
+    price: '50,00',
+  });
+  await publish(a, eventId);
+
+  const declined = await createPurchase(
+    eventId,
+    { buyerEmail: 'recusado@example.com', cardNumber: '4000000000000002' },
+    pool,
+  );
+  await waitForTicket(declined.ticketId, 'declined');
+
+  // Pendente lento (final 0003, atraso curto só no teste) + confirmado.
+  process.env.GATEWAY_DELAY_MS = '1200';
+  const slowStartedAt = Date.now();
+  const slow = await createPurchase(
+    eventId,
+    { buyerEmail: 'lento@example.com', cardNumber: '4000000000000003' },
+    pool,
+  );
+  process.env.GATEWAY_DELAY_MS = '40';
+  const fast = await createPurchase(
+    eventId,
+    { buyerEmail: 'rapido@example.com', cardNumber: '4000000000000001' },
+    pool,
+  );
+  await waitForTicket(fast.ticketId, 'confirmed');
+
+  const before = await a.get(`/organizador/eventos/${eventId}`);
+  assertPanel(before.text, {
+    confirmed: 1,
+    pending: 1,
+    checkIns: 0,
+    available: 3,
+    revenue: 'R$ 50,00',
+    refunded: 0,
+  });
+  assert.match(before.text, /Cancelar evento/);
+
+  const cancel = await a.post(`/organizador/eventos/${eventId}/cancelar`);
+  assert.equal(cancel.status, 303);
+
+  // Status transitam na mesma transação (muito antes dos 10s de R11).
+  const byId = Object.fromEntries((await ticketsOf(eventId)).map((t) => [t.id, t.status]));
+  assert.equal(byId[fast.ticketId], 'refunded');
+  assert.equal(byId[slow.ticketId], 'cancelled');
+  assert.equal(byId[declined.ticketId], 'declined');
+  const { rows: eventRows } = await pool.query('SELECT status FROM events WHERE id = $1', [
+    eventId,
+  ]);
+  assert.equal(eventRows[0].status, 'cancelled');
+
+  // Gestão do cancelado: painel zerado + "Evento cancelado", sem
+  // editar/publicar/cancelar de novo.
+  const management = await a.get(`/organizador/eventos/${eventId}`);
+  assert.equal(management.status, 200);
+  assertPanel(management.text, {
+    confirmed: 0,
+    pending: 0,
+    checkIns: 0,
+    available: 0,
+    revenue: 'R$ 0,00',
+    refunded: 1,
+  });
+  assert.ok(management.text.includes('Evento cancelado'));
+  assert.doesNotMatch(management.text, /Salvar alterações/);
+  assert.doesNotMatch(management.text, /Publicar evento/);
+  assert.doesNotMatch(management.text, /\/cancelar"/);
+
+  // Sai da vitrine e não vende mais (domínio recusa como a API recusará).
+  const home = await new Client().get('/');
+  assert.doesNotMatch(home.text, /Evento Cancelável/);
+  await assert.rejects(
+    createPurchase(
+      eventId,
+      { buyerEmail: 'tarde@example.com', cardNumber: '4000000000000001' },
+      pool,
+    ),
+    (error) => error.code === 'event_not_available',
+  );
+
+  // Não edita nem republica, com erro claro; cancelar de novo também não.
+  const edit = await a.post(`/organizador/eventos/${eventId}/editar`, {
+    name: 'Tentativa',
+    startsAt: future(),
+    venue: 'Bar Central',
+    capacity: '5',
+    price: '50,00',
+  });
+  assert.equal(edit.status, 422);
+  assert.match(edit.text, /Evento cancelado não pode ser editado/);
+  const republish = await a.post(`/organizador/eventos/${eventId}/publicar`);
+  assert.equal(republish.status, 422);
+  assert.match(republish.text, /Evento cancelado não pode ser republicado/);
+  const cancelAgain = await a.post(`/organizador/eventos/${eventId}/cancelar`);
+  assert.equal(cancelAgain.status, 422);
+
+  // R10 em evento cancelado: código válido (estornado ou cancelado) dá
+  // "Evento cancelado" (situação 2 antes da 3); inválido continua
+  // "Ingresso inválido para este evento" (situação 1 antes da 2).
+  for (const code of [fast.code, slow.code]) {
+    const res = await checkIn(a, eventId, code);
+    assert.ok(res.text.includes('Evento cancelado'), code);
+    assert.ok(!res.text.includes('Ingresso não confirmado'), code);
+    assert.ok(!res.text.includes('Entrada liberada'), code);
+  }
+  const invalid = await checkIn(a, eventId, 'ZZZZZZZZ');
+  assert.ok(invalid.text.includes('Ingresso inválido para este evento'));
+
+  // Resposta tardia do gateway (0003 aprovaria) não muda cancelled nem
+  // refunded, nem aplicada direto nem pelo timer já agendado.
+  assert.equal(await applyGatewayResult(pool, slow.ticketId, 'confirmed'), false);
+  assert.equal(await applyGatewayResult(pool, fast.ticketId, 'confirmed'), false);
+  const remaining = 1600 - (Date.now() - slowStartedAt);
+  if (remaining > 0) await sleep(remaining);
+  const afterById = Object.fromEntries((await ticketsOf(eventId)).map((t) => [t.id, t.status]));
+  assert.equal(afterById[slow.ticketId], 'cancelled');
+  assert.equal(afterById[fast.ticketId], 'refunded');
+});
+
+test('R11: rascunho não oferece nem aceita cancelamento', async () => {
+  const a = await organizerA();
+  const draftId = await createEvent(a, { name: 'Rascunho Intacto' });
+
+  const management = await a.get(`/organizador/eventos/${draftId}`);
+  assert.doesNotMatch(management.text, /\/cancelar"/);
+
+  const cancel = await a.post(`/organizador/eventos/${draftId}/cancelar`);
+  assert.equal(cancel.status, 422);
+  assert.match(cancel.text, /Somente evento publicado pode ser cancelado/);
+
+  const { rows } = await pool.query('SELECT status FROM events WHERE id = $1', [draftId]);
+  assert.equal(rows[0].status, 'draft');
+  await publish(a, draftId); // continua operável depois da tentativa
+});

@@ -194,6 +194,21 @@ function checkInSection(event, checkInMessage, checkInOk) {
       </section>`;
 }
 
+// R11: cancelar só aparece para evento publicado (rascunho não cancela;
+// cancelado não cancela de novo, não edita nem republica).
+function cancelSection(event) {
+  if (event.status !== 'published') return '';
+  return `
+      <section>
+        <h2>Cancelar evento</h2>
+        <p>Cancelar é irreversível: o evento sai da vitrine, confirmados são
+           estornados e pendentes são cancelados.</p>
+        <form method="post" action="/organizador/eventos/${esc(event.id)}/cancelar">
+          <button type="submit">Cancelar evento</button>
+        </form>
+      </section>`;
+}
+
 export function managementPage({
   user,
   event,
@@ -219,7 +234,7 @@ export function managementPage({
       : '';
   const editForm =
     event.status === 'cancelled'
-      ? '<p>Evento cancelado não pode ser editado.</p>'
+      ? '<p>Evento cancelado não pode ser editado nem republicado.</p>'
       : `<h2>Editar evento</h2>
          <form method="post" action="/organizador/eventos/${esc(event.id)}/editar">
            ${eventFields(formValues)}
@@ -240,6 +255,7 @@ export function managementPage({
       ${checkInSection(event, checkInMessage, checkInOk)}
       ${publishForm}
       ${editForm}
+      ${cancelSection(event)}
       <p><a href="/organizador">Voltar para meus eventos</a></p>`,
   });
 }
