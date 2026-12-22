@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { config } from './config.js';
 import { listPublishedEvents } from './domain/events.js';
+import { createPurchase } from './domain/purchases.js';
 import { DomainError } from './errors.js';
 
 // F4 — API de parceiros (contrato fixo): três rotas sob /api/partner/*,
@@ -46,6 +47,37 @@ export function formatStartsAt(date) {
   );
 }
 
+// Corpo da compra: aceita JSON (contrato) e, por robustez, formulário.
+// JSON malformado ou corpo que não é objeto vira 422 invalid_request,
+// nunca erro 500.
+async function readPurchaseBody(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 64 * 1024) {
+      throw new DomainError('invalid_request', 422, 'Corpo muito grande.');
+    }
+    chunks.push(chunk);
+  }
+  const raw = Buffer.concat(chunks).toString('utf8').trim();
+  if (!raw) return {};
+  const contentType = req.headers['content-type'] || '';
+  if (contentType.includes('application/x-www-form-urlencoded')) {
+    return Object.fromEntries(new URLSearchParams(raw));
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new DomainError('invalid_request', 422, 'Corpo inválido.');
+    }
+    return parsed;
+  } catch (error) {
+    if (error instanceof DomainError) throw error;
+    throw new DomainError('invalid_request', 422, 'JSON inválido.');
+  }
+}
+
 // Trata as rotas /api/partner/*; retorna true se a rota era da API.
 // Ordem de verificação da compra (após a chave), garantida por
 // createPurchase: corpo inválido (422) → evento indisponível (404) →
@@ -73,6 +105,53 @@ export async function handlePartnerApi(pool, req, res, path, method) {
           availableSeats: Number(event.availableSeats),
         })),
       );
+      return true;
+    }
+
+    // POST /api/partner/events/{eventId}/purchases
+    const purchaseMatch = path.match(/^\/api\/partner\/events\/([^/]+)\/purchases$/);
+    if (method === 'POST' && purchaseMatch) {
+      const body = await readPurchaseBody(req);
+      try {
+        const ticket = await createPurchase(
+          decodeURIComponent(purchaseMatch[1]),
+          { buyerEmail: body.buyerEmail, participantId: null, cardNumber: body.cardNumber },
+          pool,
+        );
+        sendJson(res, 202, {
+          ticketId: String(ticket.ticketId),
+          code: ticket.code,
+          status: ticket.status,
+        });
+      } catch (error) {
+        if (error instanceof DomainError) {
+          sendError(res, error.status, error.code);
+        } else {
+          throw error;
+        }
+      }
+      return true;
+    }
+
+    // GET /api/partner/tickets/{ticketId} — ingresso de qualquer canal.
+    const ticketMatch = path.match(/^\/api\/partner\/tickets\/([^/]+)$/);
+    if (method === 'GET' && ticketMatch) {
+      const { rows } = await pool.query(
+        'SELECT id, code, event_id, status, checked_in_at FROM tickets WHERE id = $1',
+        [decodeURIComponent(ticketMatch[1])],
+      );
+      const ticket = rows[0];
+      if (!ticket) {
+        sendError(res, 404, 'ticket_not_found');
+        return true;
+      }
+      sendJson(res, 200, {
+        ticketId: String(ticket.id),
+        code: ticket.code,
+        eventId: String(ticket.event_id),
+        status: ticket.status,
+        checkedIn: ticket.checked_in_at !== null,
+      });
       return true;
     }
 
