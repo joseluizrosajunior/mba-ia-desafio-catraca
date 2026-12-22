@@ -15,10 +15,8 @@ import {
   publishEvent,
   updateEvent,
 } from './domain/events.js';
-import { cancelEvent, checkInTicket, getEventPanel } from './domain/management.js';
 import { createPurchase, listTicketsForParticipant } from './domain/purchases.js';
 import { DomainError } from './errors.js';
-import { handlePartnerApi } from './partner-api.js';
 import {
   homePage,
   loginPage,
@@ -38,12 +36,6 @@ function sendHtml(res, status, html, headers = {}) {
 function sendJson(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(data));
-}
-
-// Página de gestão sempre com o painel (R12) recalculado dos ingressos.
-async function managementHtml(pool, user, event, options = {}) {
-  const panel = await getEventPanel(pool, event);
-  return managementPage({ user, event, panel, ...options });
 }
 
 function redirect(res, location, headers = {}) {
@@ -72,20 +64,15 @@ async function readBody(req) {
   return Object.fromEntries(new URLSearchParams(raw));
 }
 
-// Aplicação HTTP (mesma origem para vitrine e API de parceiros).
-// As rotas da API de parceiros ficam em src/partner-api.js; check-in,
-// painel e cancelamento vivem na página de gestão do organizador,
-// reutilizando o domínio em src/domain/.
+// Aplicação HTTP (mesma origem para vitrine e, futuramente, API de parceiros).
+// Rotas da API de parceiros e de check-in/painel/cancelamento entram neste
+// roteador reutilizando o domínio em src/domain/.
 export function createApp(pool = getPool()) {
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://127.0.0.1');
       const path = url.pathname;
       const method = req.method;
-
-      // API de parceiros (F4): autenticada por X-Api-Key, sem sessão.
-      if (await handlePartnerApi(pool, req, res, path, method)) return;
-
       const user = await currentUser(pool, req);
 
       if (method === 'GET' && path === '/health') {
@@ -220,7 +207,7 @@ export function createApp(pool = getPool()) {
               simplePage({ user, title: 'Evento não encontrado', message: 'Evento não encontrado.' }),
             );
           }
-          return sendHtml(res, 200, await managementHtml(pool, user, event));
+          return sendHtml(res, 200, managementPage({ user, event }));
         }
 
         const editMatch = path.match(/^\/organizador\/eventos\/([^/]+)\/editar$/);
@@ -243,10 +230,7 @@ export function createApp(pool = getPool()) {
               return sendHtml(
                 res,
                 error.status,
-                await managementHtml(pool, user, event, {
-                  error: error.message,
-                  values: body,
-                }),
+                managementPage({ user, event, error: error.message, values: body }),
               );
             }
             throw error;
@@ -261,80 +245,10 @@ export function createApp(pool = getPool()) {
             return redirect(res, `/organizador/eventos/${eventId}`);
           } catch (error) {
             if (error instanceof DomainError) {
-              const event = await getOwnEvent(pool, user.id, eventId);
-              if (!event) {
-                return sendHtml(
-                  res,
-                  404,
-                  simplePage({ user, title: 'Evento não encontrado', message: 'Evento não encontrado.' }),
-                );
-              }
-              // Ex.: republicar cancelado (R11) volta à gestão com o erro.
               return sendHtml(
                 res,
                 error.status,
-                await managementHtml(pool, user, event, { error: error.message }),
-              );
-            }
-            throw error;
-          }
-        }
-
-        // Check-in por código (R10): a resposta é a própria página de
-        // gestão, com a mensagem exata e o painel já recalculado.
-        const checkInMatch = path.match(/^\/organizador\/eventos\/([^/]+)\/check-?in$/);
-        if (method === 'POST' && checkInMatch) {
-          const eventId = decodeURIComponent(checkInMatch[1]);
-          const body = await readBody(req);
-          try {
-            const result = await checkInTicket(
-              pool,
-              user.id,
-              eventId,
-              body.code ?? body.codigo ?? body.ticketCode,
-            );
-            const event = await getOwnEvent(pool, user.id, eventId);
-            return sendHtml(
-              res,
-              200,
-              await managementHtml(pool, user, event, {
-                checkInMessage: result.message,
-                checkInOk: result.ok,
-              }),
-            );
-          } catch (error) {
-            if (error instanceof DomainError) {
-              return sendHtml(
-                res,
-                error.status,
-                simplePage({ user, title: 'Evento não encontrado', message: 'Evento não encontrado.' }),
-              );
-            }
-            throw error;
-          }
-        }
-
-        // Cancelamento de evento publicado (R11), irreversível.
-        const cancelMatch = path.match(/^\/organizador\/eventos\/([^/]+)\/cancelar$/);
-        if (method === 'POST' && cancelMatch) {
-          const eventId = decodeURIComponent(cancelMatch[1]);
-          try {
-            await cancelEvent(pool, user.id, eventId);
-            return redirect(res, `/organizador/eventos/${eventId}`);
-          } catch (error) {
-            if (error instanceof DomainError) {
-              const event = await getOwnEvent(pool, user.id, eventId);
-              if (!event) {
-                return sendHtml(
-                  res,
-                  404,
-                  simplePage({ user, title: 'Evento não encontrado', message: 'Evento não encontrado.' }),
-                );
-              }
-              return sendHtml(
-                res,
-                error.status,
-                await managementHtml(pool, user, event, { error: error.message }),
+                simplePage({ user, title: 'Não foi possível publicar', message: error.message }),
               );
             }
             throw error;

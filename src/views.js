@@ -154,71 +154,7 @@ export function newEventPage({ user, error = '', values = {} }) {
   });
 }
 
-// R12: painel com rótulos exatos, contando vitrine e API.
-function panelSection(panel) {
-  if (!panel) return '';
-  return `
-      <section>
-        <h2>Painel</h2>
-        <ul>
-          <li>Confirmados: ${panel.confirmed}</li>
-          <li>Pendentes: ${panel.pending}</li>
-          <li>Check-ins: ${panel.checkIns}</li>
-          <li>Vagas disponíveis: ${panel.availableSeats}</li>
-          <li>Receita: ${esc(formatMoney(panel.revenueCents))}</li>
-          <li>Estornados: ${panel.refunded}</li>
-        </ul>
-      </section>`;
-}
-
-// R10: campo de check-in na gestão. Em evento cancelado, "Evento
-// cancelado" aparece em destaque e o campo continua disponível, para a
-// ordem das mensagens valer por completo (código inválido em evento
-// cancelado responde "Ingresso inválido para este evento").
-function checkInSection(event, checkInMessage, checkInOk) {
-  const result = checkInMessage
-    ? `<p class="${checkInOk ? 'notice' : 'error'}">${esc(checkInMessage)}</p>`
-    : '';
-  const cancelled = event.status === 'cancelled' ? '<p><strong>Evento cancelado</strong></p>' : '';
-  return `
-      <section>
-        <h2>Check-in</h2>
-        ${cancelled}
-        ${result}
-        <form method="post" action="/organizador/eventos/${esc(event.id)}/check-in">
-          <label>Código do ingresso
-            <input name="code" autocomplete="off" placeholder="Código do ingresso" required>
-          </label>
-          <button type="submit">Fazer check-in</button>
-        </form>
-      </section>`;
-}
-
-// R11: cancelar só aparece para evento publicado (rascunho não cancela;
-// cancelado não cancela de novo, não edita nem republica).
-function cancelSection(event) {
-  if (event.status !== 'published') return '';
-  return `
-      <section>
-        <h2>Cancelar evento</h2>
-        <p>Cancelar é irreversível: o evento sai da vitrine, confirmados são
-           estornados e pendentes são cancelados.</p>
-        <form method="post" action="/organizador/eventos/${esc(event.id)}/cancelar">
-          <button type="submit">Cancelar evento</button>
-        </form>
-      </section>`;
-}
-
-export function managementPage({
-  user,
-  event,
-  panel = null,
-  checkInMessage = '',
-  checkInOk = false,
-  error = '',
-  notice = '',
-  values = null,
-}) {
+export function managementPage({ user, event, error = '', notice = '', values = null }) {
   const formValues = values || {
     name: event.name,
     startsAt: toDateTimeLocalValue(event.startsAt),
@@ -234,7 +170,7 @@ export function managementPage({
       : '';
   const editForm =
     event.status === 'cancelled'
-      ? '<p>Evento cancelado não pode ser editado nem republicado.</p>'
+      ? '<p>Evento cancelado não pode ser editado.</p>'
       : `<h2>Editar evento</h2>
          <form method="post" action="/organizador/eventos/${esc(event.id)}/editar">
            ${eventFields(formValues)}
@@ -251,11 +187,8 @@ export function managementPage({
       <p>Preço: ${esc(formatMoney(event.priceCents))}</p>
       <p>Lotação: ${event.capacity} · Vagas ocupadas: ${event.occupied} ·
          Vagas disponíveis: ${availableSeats(event, event.occupied)}</p>
-      ${panelSection(panel)}
-      ${checkInSection(event, checkInMessage, checkInOk)}
       ${publishForm}
       ${editForm}
-      ${cancelSection(event)}
       <p><a href="/organizador">Voltar para meus eventos</a></p>`,
   });
 }

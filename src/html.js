@@ -8,10 +8,7 @@ export function esc(value) {
 }
 
 export function formatMoney(cents) {
-  // Normaliza o espaço não separável do Intl para espaço comum ("R$ 350,00").
-  return (cents / 100)
-    .toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-    .replace(/\u00a0/g, ' ');
+  return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
 const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', {

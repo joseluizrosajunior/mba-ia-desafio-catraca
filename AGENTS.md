@@ -47,14 +47,12 @@ src/
   html.js            escape, layout, formatação
   views.js           páginas (vitrine, conta, organizador)
   app.js             roteador HTTP (mesma origem)
-  partner-api.js     API de parceiros (F4, contrato fixo)
   server.js          ponto de entrada
   seed.js            contas da seed (idempotente)
   migrate.js         aplica o schema
   domain/
     events.js        eventos, vagas, validação (R01–R05, R13)
     purchases.js     compra, gateway simulado (R05–R09)
-    management.js    painel, check-in e cancelamento (R10–R12)
 test/                testes de integração (node:test) contra Postgres real
 scripts/             up.sh, down.sh, gates.sh
 ```
