@@ -154,7 +154,31 @@ export function newEventPage({ user, error = '', values = {} }) {
   });
 }
 
-export function managementPage({ user, event, error = '', notice = '', values = null }) {
+// R12: painel com rótulos exatos, contando vitrine e API.
+function panelSection(panel) {
+  if (!panel) return '';
+  return `
+      <section>
+        <h2>Painel</h2>
+        <ul>
+          <li>Confirmados: ${panel.confirmed}</li>
+          <li>Pendentes: ${panel.pending}</li>
+          <li>Check-ins: ${panel.checkIns}</li>
+          <li>Vagas disponíveis: ${panel.availableSeats}</li>
+          <li>Receita: ${esc(formatMoney(panel.revenueCents))}</li>
+          <li>Estornados: ${panel.refunded}</li>
+        </ul>
+      </section>`;
+}
+
+export function managementPage({
+  user,
+  event,
+  panel = null,
+  error = '',
+  notice = '',
+  values = null,
+}) {
   const formValues = values || {
     name: event.name,
     startsAt: toDateTimeLocalValue(event.startsAt),
@@ -187,6 +211,7 @@ export function managementPage({ user, event, error = '', notice = '', values = 
       <p>Preço: ${esc(formatMoney(event.priceCents))}</p>
       <p>Lotação: ${event.capacity} · Vagas ocupadas: ${event.occupied} ·
          Vagas disponíveis: ${availableSeats(event, event.occupied)}</p>
+      ${panelSection(panel)}
       ${publishForm}
       ${editForm}
       <p><a href="/organizador">Voltar para meus eventos</a></p>`,

@@ -15,6 +15,7 @@ import {
   publishEvent,
   updateEvent,
 } from './domain/events.js';
+import { getEventPanel } from './domain/management.js';
 import { createPurchase, listTicketsForParticipant } from './domain/purchases.js';
 import { DomainError } from './errors.js';
 import {
@@ -36,6 +37,12 @@ function sendHtml(res, status, html, headers = {}) {
 function sendJson(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(data));
+}
+
+// Página de gestão sempre com o painel (R12) recalculado dos ingressos.
+async function managementHtml(pool, user, event, options = {}) {
+  const panel = await getEventPanel(pool, event);
+  return managementPage({ user, event, panel, ...options });
 }
 
 function redirect(res, location, headers = {}) {
@@ -207,7 +214,7 @@ export function createApp(pool = getPool()) {
               simplePage({ user, title: 'Evento não encontrado', message: 'Evento não encontrado.' }),
             );
           }
-          return sendHtml(res, 200, managementPage({ user, event }));
+          return sendHtml(res, 200, await managementHtml(pool, user, event));
         }
 
         const editMatch = path.match(/^\/organizador\/eventos\/([^/]+)\/editar$/);
@@ -230,7 +237,10 @@ export function createApp(pool = getPool()) {
               return sendHtml(
                 res,
                 error.status,
-                managementPage({ user, event, error: error.message, values: body }),
+                await managementHtml(pool, user, event, {
+                  error: error.message,
+                  values: body,
+                }),
               );
             }
             throw error;
